@@ -57,8 +57,22 @@ st.dataframe(
     },
 )
 
+# Export pour un tableur : sans icônes, risque en %, séparateur « ; » et virgule décimale (Excel en français)
+export = pd.DataFrame({
+    "Rang": liste["Rang"],
+    "À visiter": liste["À visiter"].map({True: "Oui", False: "Non"}),
+    "Point": liste["Point"],
+    "Risque de panne (%)": (liste["Risque de panne"] * 100).round(1),
+    # On retire l'icône placée devant le libellé
+    "État prédit": liste["État prédit"].str.split(" ", n=1).str[1],
+    "Quantité d'eau": liste["Quantité d'eau"],
+    "Type": liste["Type"],
+    "Âge": liste["Âge"],
+    "État relevé": liste["État relevé"].str.split(" ", n=1).str[1],
+})
+
 st.download_button(
-    "Télécharger la liste (CSV)", liste.to_csv(index=False).encode("utf-8-sig"),
+    "Télécharger la liste (CSV)", export.to_csv(index=False, sep=";", decimal=",").encode("utf-8-sig"),
     file_name=f"tournee_{region}_{district}.csv".replace(" ", "_"), mime="text/csv",
     icon=":material/download:",
 )
