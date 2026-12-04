@@ -1,10 +1,25 @@
 # Sujet 1 : quels points d'eau sont en panne ?
 
-IIAA752, Projet IA. Classification à 3 classes (fonctionnel, à réparer, hors service) sur les données *Pump it Up* (Tanzanie).
+IIAA752, Projet IA. Classification à 3 classes (fonctionnel, à réparer, hors service) sur les données *Pump it Up* (Tanzanie). Le modèle retenu est une forêt aléatoire pondérée, embarquée dans un prototype web qui planifie des tournées de maintenance.
+
+## Sommaire
+
+- [Installation](#installation)
+- [Démarrage rapide](#démarrage-rapide)
+- [L'interface web](#linterface-web)
+- [API du serveur](#api-du-serveur)
+- [Prédire en ligne de commande](#prédire-en-ligne-de-commande)
+- [Données](#données)
+- [Refaire l'entraînement](#refaire-lentraînement)
+- [Résultats attendus (validation)](#résultats-attendus-validation)
+- [Résultat final (test)](#résultat-final-test-mesuré-une-seule-fois)
+- [Documentation](#documentation)
+- [Arborescence](#arborescence)
+- [Règles du projet](#règles-du-projet)
 
 ## Installation
 
-Python 3.11 ou plus récent. Sous Windows, depuis la racine du projet :
+Prérequis : Python 3.11 ou plus récent. Sous Windows, depuis la racine du projet :
 
 ```bash
 python -m venv .venv
@@ -12,13 +27,19 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-## Lancer le prototype
+Sous Linux/macOS : `python -m venv .venv`, `source .venv/bin/activate`, puis `pip install -r requirements.txt`.
+
+## Démarrage rapide
 
 ```bash
 python app/serveur.py
 ```
 
-Puis ouvrir http://127.0.0.1:8000 dans un navigateur (arrêt : `Ctrl+C` dans le terminal). L'outil utilise le meilleur modèle (forêt aléatoire pondérée) et 2 000 points de la validation (`data/points_demo.csv`). Écrans :
+Puis ouvrir http://127.0.0.1:8000 dans un navigateur (arrêt : `Ctrl+C` dans le terminal).
+
+## L'interface web
+
+L'outil utilise le meilleur modèle (forêt aléatoire pondérée) et 2 000 points de la validation (`data/points_demo.csv`). Écrans :
 
 - **Accueil** : à quoi sert l'outil et le modèle en bref.
 - **Planifier une tournée** : les points d'un district classés par risque de panne, comparés à une tournée au hasard, exportables en CSV.
@@ -30,17 +51,30 @@ Le **mode aide** (en haut à droite) affiche des explications sur chaque écran.
 
 Ni les données brutes, ni les notebooks, ni Node.js ne sont nécessaires : l'interface compilée est fournie dans `app/interface/dist`. Pour modifier l'interface, il faut Node.js : dans `app/interface`, `npm install` puis `npm run build`.
 
+## API du serveur
+
+Le serveur FastAPI expose en plus de l'interface :
+
+| Route | Description |
+|---|---|
+| `GET /api/meta` | régions, districts, options et indicateurs du modèle retenu |
+| `GET /api/tournee?region=&district=&visites=5` | liste des points d'un district classés par risque, avec comparaison au hasard |
+| `GET /api/tournee.csv?region=&district=&visites=5` | la même liste exportée en CSV (Excel en français) |
+| `GET /api/points?region=&district=` | identifiants des points d'un district |
+| `GET /api/point/{id}` | caractéristiques d'un point d'eau |
+| `POST /api/prediction` | probabilités des trois états pour un point, après modification de caractéristiques |
+
 ## Prédire en ligne de commande
 
 ```bash
 python src/predict.py --exemple data/exemple.json
 ```
 
-Utilise le modèle retenu (forêt aléatoire pondérée, notebook 04) sur les 27 variables d'un point d'eau de la validation. Pour ce fichier d'exemple, réponse attendue : hors service, probabilité 0,931.
+Utilise le modèle retenu (forêt aléatoire pondérée, notebook 04) sur les 27 variables d'un point d'eau de la validation. Pour ce fichier d'exemple, réponse attendue : hors service, probabilité 0,931. Le script signale les valeurs jamais vues à l'entraînement.
 
 ## Données
 
-Les données brutes ne sont pas dans Git. Voir `data/README.md` : il faut copier les deux CSV dans `data/raw/`.
+Les données brutes ne sont pas dans Git. Voir `data/README.md` : il faut copier les deux CSV dans `data/raw/`. Elles ne sont nécessaires que pour refaire l'entraînement ; le prototype fonctionne sans.
 
 ## Refaire l'entraînement
 
@@ -81,9 +115,11 @@ Modèle retenu : le seul qui atteint le critère de la note de cadrage (exactitu
 
 Avec 5 visites par district, la liste du modèle trouve 561 pannes dans 121 districts, contre 288 attendues au hasard (notebook 05).
 
-## Rapport
+## Documentation
 
-`docs/rapport/rapport.pdf` (source `rapport.tex`, figures dans `figures/`).
+- `docs/rapport/rapport.pdf` : rapport final (source `rapport.tex`, figures dans `figures/`).
+- `docs/cadrage/note_de_cadrage.pdf` : objectifs et critères de réussite.
+- `docs/fiche_donnees/fiche_donnees.pdf` : description des données.
 
 ## Arborescence
 
@@ -97,7 +133,8 @@ outputs/     livrable3/arbre_10var.joblib et livrable4/meilleur_modele.joblib ; 
 experiments.csv   journal : une ligne par essai
 ```
 
-## Règles
+## Règles du projet
 
 - Graine 42.
 - Le jeu de test n'est utilisé qu'une seule fois, en S5.
+- Les résultats de chaque notebook sont consignés dans `experiments.csv`.

@@ -1,8 +1,17 @@
+# Prédiction de pannes des pompes d'eau — dépendances Python
+# Python 3.11 ou plus récent. Installation :  pip install -r requirements.txt
+
+# Données et apprentissage (notebooks 02-05, src/)
 numpy==2.4.4
 pandas==3.0.2
 scikit-learn==1.8.0
 joblib==1.5.3
 matplotlib==3.11.2
+
+# Notebooks Jupyter
 ipykernel==7.4.0
+
+# Prototype web (app/serveur.py)
+# pydantic est installé automatiquement avec FastAPI
 fastapi==0.165.1
 uvicorn==0.55.0
