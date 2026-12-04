@@ -1,0 +1,324 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[a4paper,top=1.8cm,bottom=1.8cm,left=2cm,right=2cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{caption}
+\usepackage{float}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{bleu2ie}{RGB}{0,110,160}
+\titleformat{\section}{\normalsize\bfseries\color{bleu2ie}}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\small\bfseries}{\thesubsection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{8pt}{3pt}
+\titlespacing*{\subsection}{0pt}{5pt}{2pt}
+\setlength{\parindent}{0pt}
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+\setlength{\parskip}{3pt}
+\renewcommand{\arraystretch}{1.1}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{R}[1]{>{\raggedright\arraybackslash}p{#1}}
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.3pt}
+\fancyhead[L]{\small IIAA}
+\fancyhead[R]{\small Rapport, sujet 1}
+\fancyfoot[C]{\small\thepage}
+
+\begin{document}
+
+% ---------------- Page de garde ----------------
+\begin{titlepage}
+\centering
+\includegraphics[width=4.2cm]{logo_2ie.png}\par
+\vspace{0.6cm}
+{\large Institut International d'Ingénierie de l'Eau et de l'Environnement}\par
+\vspace{0.2cm}
+{\normalsize IIAA}\par
+\vspace{2.8cm}
+{\color{bleu2ie}\rule{0.8\textwidth}{0.6pt}}\par
+\vspace{0.5cm}
+{\LARGE\bfseries Prédiction de pannes des pompes d'eau}\par
+\vspace{0.3cm}
+{\large Rapport final, sujet 1}\par
+\vspace{0.4cm}
+{\color{bleu2ie}\rule{0.8\textwidth}{0.6pt}}\par
+\vspace{2.8cm}
+{\large Rédigé par}\par
+\vspace{0.3cm}
+{\large PODA S. R. Jordy\par YAMBOGO Brice}\par
+\vfill
+{\small Dépôt du projet :\par
+\url{https://github.com/yambogobrice-design/Prediction-de-pannes-des-pompes-d-eau}}\par
+\vspace{0.6cm}
+{\normalsize Décembre 2026}
+\end{titlepage}
+
+% ---------------- Sommaire ----------------
+\thispagestyle{fancy}
+\renewcommand{\contentsname}{Sommaire}
+\tableofcontents
+\clearpage
+
+% ================================================================
+\section{Besoin}
+Dans les zones rurales, une part importante des forages et des pompes est hors service à un instant donné. Les équipes de maintenance d'un district n'ont pas les moyens de visiter chaque point d'eau régulièrement : une panne n'est souvent traitée qu'une fois signalée par les usagers, parfois des semaines plus tard.
+
+Notre utilisateur est le \textbf{responsable de la maintenance d'un district}. Chaque semaine, il choisit les points d'eau que son équipe visitera. Nous lui proposons d'estimer l'état de chaque point à partir de ses seules caractéristiques connues, puis de classer les points du district du plus au moins exposé à une panne. Le responsable garde la décision : le classement l'aide à orienter les visites.
+
+\begin{tabularx}{\textwidth}{@{}R{3.2cm}L@{}}
+\toprule
+Entrée & Les caractéristiques connues d'un point d'eau : type, technique d'extraction, source, mode de gestion et de paiement, localisation, âge, population desservie. \\
+Sortie & Un état parmi trois (fonctionnel, à réparer, hors service), avec sa probabilité. \\
+Erreur la plus coûteuse & Prendre pour fonctionnel un point à réparer : il n'est pas visité, la panne s'aggrave et la population finit par perdre l'accès à l'eau. Une fausse alerte ne coûte qu'un déplacement. \\
+\bottomrule
+\end{tabularx}
+
+Ce coût des erreurs fixe nos métriques. L'exactitude (part des états bien prédits), métrique de la compétition, ne suffit pas : répondre toujours « fonctionnel » donne déjà 54\,\%. Nous suivons donc aussi le \textbf{rappel de la classe « à réparer »} (part des points réellement à réparer que le modèle retrouve), le F1 macro (équilibre précision-rappel, chaque état ayant le même poids) et la matrice de confusion. Le critère de succès, fixé dans la note de cadrage avant tout essai, est le suivant : \textbf{exactitude d'au moins 0,75 et rappel « à réparer » d'au moins 0,40 sur la validation}.
+
+% ================================================================
+\section{Données et biais}
+Les données viennent de la compétition \emph{Pump it Up: Data Mining the Water Table} (DrivenData), fournies par Taarifa et le ministère de l'Eau de Tanzanie. Le jeu étiqueté compte 59\,400 points d'eau décrits par 39 variables, relevés sur le terrain par un seul prestataire, à plus de 99\,\% entre 2011 et 2013. Les états sont déséquilibrés : 54,3\,\% fonctionnels, 38,4\,\% hors service et seulement \textbf{7,3\,\% à réparer}. La fiche de données complète figure en annexe~A.
+
+\subsection{Nettoyage}
+L'exploration (notebook 02) a mis en évidence des lacunes que nous avons traitées par des règles écrites dans le code :
+\begin{itemize}\setlength{\itemsep}{1pt}
+\item \textbf{faux zéros} : environ 35\,\% des années de construction, des populations et des altitudes valent 0, et 1\,812 points ont une longitude nulle ; ils sont recodés en valeurs manquantes ;
+\item \textbf{textes signifiant « inconnu »} (« unknown », « 0 », « - ») : recodés, puis remplacés par une modalité « inconnu » ; les manquants numériques sont remplacés par la médiane calculée sur l'apprentissage seul ;
+\item \textbf{doublons et incohérences} : 36 lignes en double supprimées, 9 âges négatifs retirés ; une variable âge est créée à partir de l'année de construction et de l'année du relevé ;
+\item \textbf{colonnes inutiles} : constantes, redondantes ou à plusieurs milliers de modalités (nom du point, par exemple), supprimées. Il reste 27 variables : 19 textuelles et 8 numériques.
+\end{itemize}
+
+\subsection{Biais}
+Le premier biais est \textbf{géographique} : les données sont tanzaniennes, alors que l'usage envisagé est burkinabè. Les régions, districts et financeurs n'y ont aucun équivalent, et les types de pompes comme les modes de gestion peuvent différer. Même en Tanzanie, la part de points hors service va de 19\,\% à Iringa à 64\,\% à Lindi. Le deuxième est \textbf{temporel} : les données décrivent l'état des points entre 2011 et 2013, sans les réparations faites depuis. Le troisième tient à la \textbf{collecte} : un seul prestataire, une saisie manuelle et une frontière entre « fonctionnel » et « à réparer » laissée au jugement de l'enquêteur.
+
+Enfin, une variable pose un problème d'\textbf{information disponible trop tard} : la quantité d'eau. Un point « à sec » est hors service dans 97\,\% des cas, et c'est de loin la variable la plus utilisée par notre modèle (section~5). Si elle n'est connue qu'en visitant le point, le modèle s'appuie sur une information absente au moment de planifier la tournée.
+
+% ================================================================
+\section{Protocole}
+Les données étiquetées sont découpées en trois parts : \textbf{70\,\% pour l'apprentissage} (41\,564 points), \textbf{15\,\% pour la validation} (8\,901) et \textbf{15\,\% pour le test} (8\,899). Le découpage se fait \textbf{par lieu} : les points situés aux mêmes coordonnées restent ensemble, pour qu'un même ouvrage ne se retrouve pas à la fois en apprentissage et en évaluation. Il est stratifié selon l'état : chaque part garde 7,3\,\% de points à réparer. Aucun lieu n'est commun à deux parts. Le découpage est figé dans le fichier \texttt{split.csv} du dépôt.
+
+Tous les choix (variables, modèles, réglages, modèle retenu) ont été faits sur la validation. \textbf{Le test n'a été utilisé qu'une seule fois}, à la fin (notebook 05), avec le modèle retenu tel quel. La graine aléatoire est fixée à 42 et les versions des bibliothèques sont figées dans \texttt{requirements.txt}. Chaque essai est consigné dans le journal \texttt{experiments.csv} : date, auteur, commit, modèle, scores de validation et observation. L'entraînement du modèle retenu prend environ 4,5 secondes sur un portable sans carte graphique, bien en dessous de la limite de 15 minutes.
+
+% ================================================================
+\section{Baselines et modèles}
+\subsection{Baselines (notebook 03)}
+La première référence prédit toujours la classe la plus fréquente : exactitude 0,543 et rappel « à réparer » nul. La seconde utilise dix variables choisies à la main (quantité d'eau, type de point, classe d'extraction, paiement, source, qualité de l'eau, gestion, région, âge, altitude), avec une régression logistique puis un arbre de décision de profondeur 8.
+
+Ces modèles simples gagnent près de 20 points d'exactitude, mais \textbf{ne trouvent presque aucun point à réparer} : rappel de 0,037 pour la logistique et 0,088 pour l'arbre. L'arbre confond surtout les points à réparer avec des points fonctionnels (81\,\% des cas). La classe est rare, et elle ressemble aux points qui fonctionnent.
+
+\subsection{Forêt aléatoire et gradient boosting (notebook 04)}
+Nous avons ensuite utilisé les 27 variables nettoyées, avec deux approches à base d'arbres : une forêt aléatoire (200 arbres, au moins 5 points par feuille) et un gradient boosting (300 itérations). Les variables textuelles sont codées par un numéro ; les modalités au-delà des 50 plus fréquentes, comme celles du financeur ou de l'installateur, sont regroupées. Chaque approche est essayée \textbf{avec et sans pondération des classes} : la pondération donne plus de poids aux erreurs sur la classe rare.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Modèle (validation) & Exactitude & Rappel « à réparer » & F1 macro \\
+\midrule
+Classe majoritaire & 0,543 & 0,000 & 0,235 \\
+Régression logistique, 10 variables & 0,732 & 0,037 & 0,519 \\
+Arbre de décision, 10 variables & 0,736 & 0,088 & 0,545 \\
+Forêt aléatoire & \textbf{0,805} & 0,251 & 0,671 \\
+\textbf{Forêt aléatoire pondérée (retenue)} & \textbf{0,774} & \textbf{0,576} & \textbf{0,685} \\
+Gradient boosting & 0,804 & 0,313 & \textbf{0,687} \\
+Gradient boosting pondéré & 0,725 & \textbf{0,687} & 0,647 \\
+\bottomrule
+\end{tabular}
+\caption{Scores de validation de tous les essais, repris du journal d'expériences.}
+\end{table}
+
+La règle de choix vient de la note de cadrage : parmi les modèles qui respectent le critère de succès, on garde le meilleur F1 macro. \textbf{Seule la forêt aléatoire pondérée le respecte.}
+
+\subsection{Ce qui n'a pas fonctionné}
+\begin{itemize}\setlength{\itemsep}{1pt}
+\item \textbf{Les modèles non pondérés} sont les plus exacts (0,805 et 0,804), mais ils manquent entre deux tiers et trois quarts des points à réparer. Pour notre utilisateur, ce sont de mauvais modèles malgré leur exactitude.
+\item \textbf{Le gradient boosting pondéré} trouve le plus de points à réparer (0,687), mais son exactitude tombe à 0,725, sous le seuil : il multiplie les fausses alertes sur les deux autres états.
+\item \textbf{Les dix variables choisies à la main} plafonnent : 27\,\% des points d'apprentissage ont exactement la même description qu'un autre point d'état différent. Ces variables ne décrivent ni l'usure ni l'entretien réel des pompes.
+\end{itemize}
+
+% ================================================================
+\section{Résultats}
+\subsection{Score sur le test}
+Le modèle retenu a été évalué une seule fois sur les 8\,899 points du test.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Modèle & Exactitude & Rappel « à réparer » & Précision « à réparer » & F1 macro \\
+\midrule
+Classe majoritaire & 0,543 & 0,000 & 0,000 & 0,235 \\
+Arbre de décision, 10 variables & 0,740 & 0,080 & 0,520 & 0,545 \\
+\textbf{Forêt aléatoire pondérée} & \textbf{0,773} & \textbf{0,572} & 0,359 & \textbf{0,684} \\
+\midrule
+\emph{Rappel : forêt pondérée sur la validation} & 0,774 & 0,576 & 0,353 & 0,685 \\
+\bottomrule
+\end{tabular}
+\caption{Scores sur le test (notebook 05). Les deux références sont mesurées sur les mêmes points.}
+\end{table}
+
+Les scores du test sont presque identiques à ceux de la validation : le modèle n'a pas été sur-ajusté à la validation pendant nos choix, et \textbf{le critère de succès reste atteint sur le test}. En revanche, la précision « à réparer » est faible : \textbf{environ une alerte « à réparer » sur trois est fondée}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/matrices_confusion.png}
+\caption{Matrices de confusion du modèle retenu. Chaque ligne donne la répartition des prédictions pour un état réel.}
+\end{figure}
+
+La matrice de confusion montre que 57\,\% des points à réparer sont reconnus, mais que 31\,\% d'entre eux sont pris pour des points fonctionnels. En contrepartie de la pondération, 10\,\% des points fonctionnels déclenchent une fausse alerte « à réparer ».
+
+\subsection{Variables les plus importantes}
+Nous avons mesuré l'importance de chaque variable par permutation sur la validation : on mélange ses valeurs et on observe la baisse du F1 macro. La \textbf{quantité d'eau} domine largement (baisse de 0,089), loin devant le type de point d'eau (0,017), le mode de paiement (0,015), la famille de technique d'extraction (0,015), la localisation (longitude, district, latitude), la population desservie et l'âge. Ces résultats sont cohérents avec le terrain : un point à sec ne fournit plus d'eau, et un point payant est souvent mieux entretenu.
+
+\subsection{Intérêt pour la tournée}
+Le test permet de simuler l'usage réel. Dans chacun des 121 districts du test qui comptent au moins 10 points, l'équipe visite 5 points. En suivant la liste du modèle, elle trouve \textbf{561 points en panne} (à réparer ou hors service), contre \textbf{288 attendus avec une tournée au hasard}. Autrement dit, 93\,\% des visites guidées sont utiles, contre 48\,\% au hasard, et la tournée guidée fait au moins aussi bien que le hasard dans 99\,\% des districts.
+
+% ================================================================
+\section{Analyse d'erreurs}
+\subsection{Dix erreurs de la baseline}
+Au livrable 3, nous avons analysé dix erreurs franches de l'arbre de décision, choisies parmi celles où il était le plus sûr de lui. Trois causes ressortent :
+\begin{itemize}\setlength{\itemsep}{1pt}
+\item \textbf{des feuilles trop petites} : l'arbre affiche une probabilité de 1,00 sur des feuilles d'un seul point. Une probabilité élevée ne garantit donc pas que la réponse est juste ;
+\item \textbf{la rareté de la classe « à réparer »} : dans une feuille de 2\,072 points d'Iringa, seuls 21 sont à réparer, et rien dans les dix variables ne les distingue des autres ;
+\item \textbf{des exceptions à des règles justes} : un point à sec est presque toujours hors service, mais pas toujours.
+\end{itemize}
+Ces constats ont guidé la suite : une forêt de 200 arbres avec au moins 5 points par feuille, pour des probabilités plus stables, la pondération des classes et l'ajout des 17 autres variables.
+
+\subsection{Erreurs par région}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.62\textwidth]{figures/exactitude_par_region.png}
+\caption{Exactitude du modèle retenu par région, sur le test.}
+\end{figure}
+
+La qualité du modèle varie fortement d'une région à l'autre, de \textbf{61\,\% à Kigoma} à 91\,\% à Dar es Salaam. Les régions les plus difficiles (Kigoma, Mbeya, Kagera) ont beaucoup de points à réparer : 22\,\% des points de Kigoma, contre 7\,\% en moyenne. Dans ces régions, le modèle repère pourtant bien cette classe (rappel de 0,76 à Kigoma), mais il y commet plus d'erreurs entre états. À l'inverse, à Iringa, l'exactitude est élevée (89\,\%), mais seuls 17\,\% des points à réparer sont repérés : quand une classe est rare dans une région, le modèle tend à l'ignorer. Un responsable doit donc savoir que la fiabilité de la liste dépend de sa région.
+
+% ================================================================
+\section{Prototype}
+Le prototype est une application web locale, utilisable dans un navigateur. Un serveur Python (FastAPI) charge le modèle retenu et 2\,000 points de la validation, puis répond aux demandes de l'interface. L'interface est écrite en React et fournie déjà compilée dans le dépôt : pour la lancer, il suffit de Python et de la commande \texttt{python app/serveur.py}, sans Node.js ni données brutes.
+
+La fiche suggère Streamlit ou Gradio. Notre première version était en Streamlit (elle reste dans l'historique Git). Nous l'avons remplacée car l'outil s'adresse à des responsables de maintenance : nous voulions une présentation sobre et institutionnelle, un tableau de tournée lisible et un export directement utilisable dans un tableur, ce que Streamlit permettait difficilement. Le modèle et les calculs sont identiques dans les deux versions.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.49\textwidth]{figures/capture_tournee.jpg}\hfill
+\includegraphics[width=0.49\textwidth]{figures/capture_point.jpg}
+\caption{À gauche, l'écran « Planifier une tournée » ; à droite, l'écran « Évaluer un point d'eau ».}
+\end{figure}
+
+L'application compte cinq écrans :
+\begin{itemize}\setlength{\itemsep}{1pt}
+\item \textbf{Planifier une tournée} : le responsable choisit une région, un district et le nombre de visites possibles. Les points sont classés par risque de panne (probabilité de ne pas être fonctionnel), les premiers sont marqués « à visiter », et la liste s'exporte au format CSV pour Excel. Des indicateurs comparent la liste à une tournée au hasard ;
+\item \textbf{Évaluer un point d'eau} : l'état estimé d'un point et la probabilité de chaque état ; on peut modifier ses caractéristiques (quantité d'eau, type, paiement, âge…) pour voir ce qui fait varier l'estimation ;
+\item \textbf{Accueil}, \textbf{Méthode et limites} et \textbf{Guide d'utilisation} : l'objectif, les performances, les limites et le mode d'emploi. Un mode aide affiche des explications sur chaque écran.
+\end{itemize}
+Un script en ligne de commande, \texttt{src/predict.py}, donne aussi l'état d'un point décrit dans un fichier JSON.
+
+% ================================================================
+\section{Limites et conditions d'utilisation}
+\textbf{Dans quels cas ne pas utiliser le système :}
+\begin{itemize}\setlength{\itemsep}{1pt}
+\item \textbf{hors de Tanzanie}, et en particulier au Burkina Faso, sans l'avoir revalidé sur des données locales. Les régions, districts, financeurs et installateurs burkinabè seraient inconnus du modèle, qui les traiterait comme des valeurs absentes ; les types de pompes, les modes de gestion et le climat diffèrent. Il faudrait au minimum relever quelques centaines de points burkinabè avec leur état, mesurer le modèle dessus, puis le réentraîner ;
+\item \textbf{à la place d'un signalement} : une panne signalée par les usagers doit toujours être traitée, quel que soit le classement ;
+\item \textbf{pour un type de point absent des données} : l'estimation n'a alors aucune base.
+\end{itemize}
+
+\textbf{Précautions d'usage :}
+\begin{itemize}\setlength{\itemsep}{1pt}
+\item environ deux alertes « à réparer » sur trois sont des fausses alertes, et quatre points à réparer sur dix sont manqués ;
+\item une probabilité élevée n'est pas une certitude, et la fiabilité varie selon la région (section~6) ;
+\item si la quantité d'eau n'est connue qu'après une visite, les performances réelles seront plus faibles que celles mesurées ;
+\item les données datent de 2011 à 2013 : l'état du parc a changé depuis.
+\end{itemize}
+
+% ================================================================
+\section{Feuille de route}
+\begin{enumerate}\setlength{\itemsep}{1pt}
+\item \textbf{Mesurer le modèle sans la quantité d'eau}, pour savoir ce qu'il vaut avant toute visite, comme prévu dans la note de cadrage.
+\item \textbf{Constituer un jeu burkinabè} de quelques centaines de points avec leur état, pour mesurer puis adapter le modèle.
+\item \textbf{Améliorer la précision « à réparer »} : régler le seuil de décision selon le nombre de visites possibles, et essayer d'autres réglages de la forêt et du boosting.
+\item \textbf{Ajouter une carte} des points d'eau colorés par risque de panne dans le prototype.
+\item \textbf{Mettre à jour le modèle régulièrement} avec les états constatés lors des tournées.
+\end{enumerate}
+
+% ================================================================
+\clearpage
+\appendix
+\renewcommand{\thesection}{\Alph{section}}
+
+\section{Fiche de données}
+\begin{tabularx}{\textwidth}{@{}R{3.4cm}L@{}}
+\toprule
+Source & Compétition \emph{Pump it Up: Data Mining the Water Table}, DrivenData, données Taarifa et ministère de l'Eau de Tanzanie. \url{https://www.drivendata.org/competitions/7/pump-it-up-data-mining-the-water-table/} \\
+Collecte & Recensement de terrain par un seul prestataire, GeoData Consultants Ltd. Relevés de 2002 à 2013, à plus de 99\,\% entre 2011 et 2013. \\
+Contenu & 59\,400 points d'eau étiquetés, 39 variables (localisation, caractéristiques techniques, gestion, usage) et l'état du point. Un fichier de 14\,850 points sans état, réservé au classement de la compétition, n'est pas utilisé. \\
+Répartition & 54,3\,\% fonctionnels, 38,4\,\% hors service, 7,3\,\% à réparer. De 5\,294 points (Iringa) à 805 (Dar es Salaam) selon la région. \\
+Licence & Règlement de la compétition : usage limité à l'apprentissage et à l'analyse, redistribution interdite. Les données ne sont pas dans le dépôt. \\
+Version & Empreintes MD5 : variables \texttt{7f81583401fcd17fd588208179f22441}, étiquettes \texttt{743edfcd5364347eae58377a8788d54d}. \\
+Ce qu'elles ne couvrent pas & Les autres pays, dont le Burkina Faso ; les réparations faites après 2013 ; l'historique des pannes d'un point ; les points non recensés ou inaccessibles. \\
+Qualité & Faux zéros (environ 35\,\% des années, populations et altitudes), textes « unknown », 36 doublons, 9 dates incohérentes, variables à milliers de modalités. Traitements détaillés en section~2. \\
+\bottomrule
+\end{tabularx}
+
+La fiche de données complète, rendue au livrable 2, est dans le dossier \texttt{docs/fiche\_donnees} du dépôt.
+
+\section{Fiche de modèle}
+\begin{tabularx}{\textwidth}{@{}R{3.4cm}L@{}}
+\toprule
+Nom & Forêt aléatoire pondérée (\texttt{outputs/livrable4/meilleur\_modele.joblib}), entraînée par le notebook 04. \\
+Usage prévu & Aider le responsable de maintenance d'un district tanzanien à classer les points d'eau par risque de panne pour préparer ses tournées. \\
+Usages exclus & Décision automatique sans contrôle humain, remplacement d'un signalement, usage hors de Tanzanie sans revalidation. \\
+Entrées & 27 variables d'un point d'eau : 19 textuelles (dont quantité d'eau, type de point, paiement, gestion, région, district) et 8 numériques (dont âge, population, altitude, coordonnées). \\
+Sortie & Probabilité de chacun des trois états ; état prédit = état le plus probable ; risque de panne = 1 $-$ probabilité « fonctionnel ». \\
+Entraînement & 41\,564 points d'apprentissage. Codage ordinal des textes (50 modalités au plus par variable, modalité inconnue codée $-$1). 200 arbres, au moins 5 points par feuille, classes pondérées (\texttt{class\_weight="balanced"}), graine 42. Environ 4,5 secondes sur un portable sans carte graphique. scikit-learn 1.8.0. \\
+Performances & Validation : exactitude 0,774, rappel « à réparer » 0,576, précision « à réparer » 0,353, F1 macro 0,685. Test (une seule mesure) : 0,773, 0,572, 0,359, 0,684. \\
+Variables clés & Quantité d'eau, très loin devant le type de point d'eau, le paiement, la technique d'extraction, la localisation, la population et l'âge. \\
+Limites & Précision « à réparer » faible ; fiabilité variable selon la région (61\,\% à 91\,\% d'exactitude) ; dépendance à la quantité d'eau ; données de 2011 à 2013. \\
+\bottomrule
+\end{tabularx}
+
+\section{Répartition du travail}
+\begin{minipage}{\textwidth}
+Chaque membre est responsable de la compréhension de l'ensemble du projet. Le tableau indique le responsable principal de chaque partie ; l'autre membre a relu et relancé le travail.
+
+\smallskip
+\begin{tabularx}{\textwidth}{@{}p{3.2cm}LL@{}}
+\toprule
+Rôle & PODA S. R. Jordy & YAMBOGO Brice \\
+\midrule
+Cadrage & Rédaction de la note de cadrage & Relecture, choix de la métrique \\
+Données & Nettoyage, fiche de données & Découpage figé, contrôle des doublons \\
+Modélisation & Analyse des dix erreurs, forêt aléatoire et gradient boosting, évaluation sur le test & Baselines et journal d'expériences \\
+Intégration & Prototype, modèle dans le dépôt & Création du dépôt, README, test du clone \\
+Documentation & Rapport, première moitié & Rapport, seconde moitié \\
+\bottomrule
+\end{tabularx}
+\end{minipage}
+
+\section{Outils d'IA utilisés}
+Conformément aux consignes, nous déclarons l'usage d'un assistant d'IA.
+
+\begin{tabularx}{\textwidth}{@{}R{3.4cm}L@{}}
+\toprule
+Outil & Claude (Anthropic), utilisé dans l'outil Claude Code. \\
+Usages & Aide à l'écriture du code des notebooks, du script \texttt{predict.py} et du prototype ; mise en forme des documents ; relecture. \\
+Contrôle & Chaque ligne a été relue, exécutée et comprise par l'équipe, qui en reste responsable. Les choix de méthode (métriques, critère de succès, découpage, modèle retenu) et l'interprétation des résultats ont été discutés et validés par l'équipe. \\
+\bottomrule
+\end{tabularx}
+
+\end{document}
