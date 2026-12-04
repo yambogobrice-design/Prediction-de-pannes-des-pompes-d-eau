@@ -18,10 +18,14 @@ pip install -r requirements.txt
 streamlit run app/app.py
 ```
 
-L'application s'ouvre dans le navigateur. Elle utilise le meilleur modèle (forêt aléatoire pondérée) et 2 000 points de la validation (`data/points_demo.csv`) :
+L'application s'ouvre dans le navigateur. Elle utilise le meilleur modèle (forêt aléatoire pondérée) et 2 000 points de la validation (`data/points_demo.csv`). Pages, dans la barre latérale :
 
+- **Prise en main** : à quoi sert l'application, comment la configurer et lire les résultats.
 - **Un point d'eau** : on choisit un point, on modifie ses caractéristiques, on voit l'état prédit et ses probabilités.
-- **Tournée d'un district** : on choisit une région et un district, on obtient les points classés par risque de panne.
+- **Tournée d'un district** : les points d'un district classés par risque de panne, comparés à une tournée au hasard, exportables en CSV.
+- **Documentation** : modèle, scores, variables importantes, données, limites et glossaire.
+
+Le **mode guide** (interrupteur dans la barre latérale) affiche des bulles d'aide sur chaque page. Le thème est réglé dans `.streamlit/config.toml`.
 
 Ni les données brutes ni les notebooks ne sont nécessaires pour cette commande.
 
@@ -73,7 +77,8 @@ Modèle retenu : le seul qui atteint le critère de la note de cadrage (exactitu
 data/        README (lien, version), exemple.json, points_demo.csv, livrable2/split.csv (découpage figé)
 notebooks/   données, baselines, modèles
 src/         predict.py (prédiction sur un exemple), points_demo.py (points du prototype)
-app/         app.py (prototype Streamlit)
+app/         app.py (prototype Streamlit), commun.py, vues/ (une page par fichier)
+.streamlit/  config.toml (thème du prototype)
 docs/        note de cadrage, fiche de données
 outputs/     livrable3/arbre_10var.joblib et livrable4/meilleur_modele.joblib ; le reste n'est pas versionné
 experiments.csv   journal : une ligne par essai
