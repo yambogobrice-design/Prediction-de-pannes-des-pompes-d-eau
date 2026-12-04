@@ -17,3 +17,4 @@ Ne pas utiliser `702ddfc5-…csv` (test officiel sans étiquettes) ni `Submissio
 - `livrable2/split.csv` : le découpage figé (`id`, `part`), versionné.
 - `livrable2/train.csv`, `val.csv`, `test.csv` : produits par le notebook 02, non versionnés.
 - `exemple.json` : un point d'eau de la validation, pour tester `src/predict.py`.
+- `points_demo.csv` : 2 000 points de la validation pour le prototype, versionné (créé par `src/points_demo.py`).
