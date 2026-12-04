@@ -2,3 +2,7 @@ date,auteur,commit,modele,exactitude_val,rappel_a_reparer_val,f1_macro_val,duree
 2026-11-05,PODA,ee74c7c,majoritaire,0.543,0.0,0.235,0.034,baseline 0 : aucun point à réparer trouvé
 2026-11-05,PODA,ee74c7c,logistique_10var,0.732,0.037,0.519,1.109,baseline 1 : rate presque toute la classe à réparer
 2026-11-05,PODA,ee74c7c,arbre_10var,0.736,0.088,0.545,0.684,baseline 1 : un peu mieux sur la classe à réparer
+2026-12-04,PODA,986cc56,foret,0.805,0.251,0.671,4.284,toutes les variables
+2026-12-04,PODA,986cc56,foret_ponderee,0.774,0.576,0.685,4.465,"toutes les variables, classes pondérées"
+2026-12-04,PODA,986cc56,boosting,0.804,0.313,0.687,4.868,toutes les variables
+2026-12-04,PODA,986cc56,boosting_pondere,0.725,0.687,0.647,2.342,"toutes les variables, classes pondérées"
